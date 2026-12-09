@@ -1,0 +1,24 @@
+# core
+numpy>=2.0
+librosa>=0.10
+soundfile>=0.12
+opencv-python-headless>=4.9
+rapidfuzz>=3.0
+tqdm>=4.66
+jinja2>=3.1
+pillow>=10.1
+pypdfium2>=4.30          # script supervisor's notes (PDF)
+
+# OCR: Apple Vision on macOS (default there)
+ocrmac>=1.0; sys_platform == "darwin"
+
+# OCR fallbacks for other platforms (pick one; uncomment to install)
+# paddleocr>=2.7
+# paddlepaddle>=2.6
+# easyocr>=1.7
+
+# optional YOLO slate detector (uses Apple's MPS GPU when available)
+# ultralytics>=8.0
+
+# tests
+pytest>=8.0
