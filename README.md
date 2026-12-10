@@ -135,12 +135,23 @@ clapsplit serve shoot_clips     # opens http://127.0.0.1:8000/
 A run ends by starting this server (Ctrl-C stops it). No `index.html` or CSV is
 written into the folder: the page is generated from `cuts.json` on every load.
 
+**Two modes**, switched at the left of the toolbar (the browser remembers the
+choice; a dry run starts in Scan):
+
+* **Scan slates** is for checking the OCR: slate image, scene, take, roll, date,
+  details (production, director, camera, preview strip, raw OCR), start
+  timecode, duration, OCR confidence and the clip. **Tab** steps through the
+  slate values, selecting each so typing replaces it. *Low confidence only*
+  filters here.
+* **Review clips** is for watching and rating: only scene, take, duration,
+  script notes, the clip and the Review column. The rating filters live here.
+
 **Rating and notes.** Each clip has 👍 / 👎 buttons (click again to clear) and a
 notes box that saves as you type. Both go into `cuts.json` (`"rating"`:
 `"like"`/`"dislike"`/`null`, `"notes"`) and survive `--from-json`. *Liked only*
 and *Hide disliked* filter the list; the search box also finds notes.
 
-**Reviewing with the keyboard.** The Review column (last) has ▶ play/pause,
+**Reviewing with the keyboard.** In Review mode the Review column (last) has ▶ play/pause,
 👍, 👎 and ✓ *Reviewed*, with the notes box below. These are the only things in
 the table that **Tab** / **Shift+Tab** reach, clip by clip; slate values and video
 controls are reached by clicking. The arrow keys move around them as a grid:
@@ -159,7 +170,7 @@ selects). Columns: clip file name, scene, take, rating, notes. UTF-8 with BOM so
 Excel reads accents; scenes like `2/1` are kept as text, not dates.
 
 **Fixing OCR errors.** Every slate value (scene, take, roll, date, production, director, camera) is
-editable: click it, type, **Enter** or **Tab** saves, **Esc** cancels; clear a
+editable in Scan mode: click it (or Tab to it), type, **Enter** or **Tab** saves, **Esc** cancels; clear a
 value to mark it as not read. Each change is written immediately:
 
 * `cuts.json` gets the value with `"source": "manual"` and confidence 1.0;

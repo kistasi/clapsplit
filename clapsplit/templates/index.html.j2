@@ -51,7 +51,7 @@
     notes, then the next clip shown. Everything else in the row has tabindex="-1" and is reached by clicking.
     The arrow keys move between them too, as a grid: each clip's buttons, with its notes below them. -#}
 {% macro review_cell(r, playable) %}
-      <td class="min-w-[230px]">
+      <td data-only="review" class="min-w-[230px]">
         <div class="mb-1.5 flex gap-1.5">
           {% if playable %}<button type="button" class="{{ BTN }} w-9 text-fg" data-review data-play aria-label="Play" title="Play / pause (Space)">▶</button>{% endif %}
           {% for v, icon, label in (("like", "👍", "Like"), ("dislike", "👎", "Dislike")) %}
@@ -72,16 +72,16 @@
         data-circled="{{ 1 if r.script and r.script.circled else 0 }}" data-rating="{{ r.rating }}"{% if r.reviewed %} data-reviewed{% endif %}
         data-search="{{ r.search }}">
       <td class="whitespace-nowrap tabular-nums">{{ r.index }}<div class="hidden font-semibold text-ok group-data-reviewed/row:block" title="reviewed">✓</div></td>
-      <td>
+      <td data-only="scan">
         {% if r.slate_crop %}<img class="block max-h-[130px] w-[180px] cursor-zoom-in rounded bg-black object-contain" loading="lazy" src="{{ r.slate_crop }}" data-full="{{ r.slate }}" alt="slate {{ r.index }}">{% else %}<span class="text-muted">no image</span>{% endif %}
       </td>
       {% for k in ("scene", "take", "roll", "date") %}
-      <td class="{{ 'text-lg font-semibold whitespace-nowrap' if k in ('scene', 'take') else 'whitespace-nowrap tabular-nums' }}">
+      <td{% if k in ('roll', 'date') %} data-only="scan"{% endif %} class="{{ 'text-lg font-semibold whitespace-nowrap' if k in ('scene', 'take') else 'whitespace-nowrap tabular-nums' }}">
         {{ value(f, k) }}
       </td>
       {% endfor %}
       {% if has_script %}{{ script_cell(r.script) }}{% endif %}
-      <td class="min-w-[220px] text-[13px]">
+      <td data-only="scan" class="min-w-[220px] text-[13px]">
         {% for k, label in (("production", "Prod"), ("director", "Director"), ("camera", "Camera")) %}
         <div class="max-w-[320px] truncate"><span class="inline-block w-16 text-muted">{{ label }}</span>{{ value(f, k) }}</div>
         {% endfor %}
@@ -89,9 +89,9 @@
         {% if r.strip %}<img class="mt-1.5 block w-[300px] max-w-full cursor-zoom-in rounded-[3px]" loading="lazy" src="{{ r.strip }}" data-full="{{ r.strip }}" alt="preview {{ r.index }}">{% endif %}
         {% if r.raw_ocr %}<details><summary tabindex="-1" class="cursor-pointer text-xs text-muted">raw OCR</summary><pre class="mt-1 max-w-[320px] text-[11px] whitespace-pre-wrap">{{ r.raw_ocr }}</pre></details>{% endif %}
       </td>
-      <td class="whitespace-nowrap tabular-nums">{{ r.start_tc }}<div class="text-xs text-muted">clap {{ r.clap_tc }}</div></td>
+      <td data-only="scan" class="whitespace-nowrap tabular-nums">{{ r.start_tc }}<div class="text-xs text-muted">clap {{ r.clap_tc }}</div></td>
       <td class="whitespace-nowrap tabular-nums">{{ r.duration_str }}</td>
-      <td>
+      <td data-only="scan">
         <span class="font-semibold tabular-nums {{ 'text-ok' if r.confidence >= 0.85 else ('text-warn' if r.confidence >= low_conf else 'text-bad') }}">{{ '%.0f' % (r.confidence * 100) }}%</span>
         {% if r.low_fields %}<div class="text-xs text-muted">check: {{ r.low_fields | join(', ') }}</div>{% endif %}
       </td>
@@ -106,7 +106,11 @@
       {{ review_cell(r, not dry_run and r.href) }}
     </tr>
 {% endmacro %}
-<body class="m-0 bg-bg font-sans text-sm/[1.45] text-fg">
+{#- Two modes, switched in the toolbar and remembered by the browser: Scan, for checking what OCR read off
+    the slates (slate image, every slate value, OCR confidence; values are editable and Tab steps through
+    them), and Review, for watching and rating the clips (only scene, take, script notes and the clip,
+    with the review controls). [data-only] marks what belongs to one mode; report.tw.css hides it in the other. -#}
+<body data-mode="{{ 'scan' if dry_run else 'review' }}" class="m-0 bg-bg font-sans text-sm/[1.45] text-fg">
 <header class="border-b border-line px-6 pt-5 pb-3">
   <h1 class="m-0 mb-1 text-xl font-semibold break-all">{{ source }}</h1>
   <div class="flex flex-wrap gap-[18px] text-muted [&_b]:font-semibold [&_b]:text-fg">
@@ -114,8 +118,9 @@
     <span>Clips <b>{{ clip_count }}</b></span>
     <span>Generated <b>{{ generated }}</b></span>
     <span>Low confidence &lt; <b>{{ low_conf }}</b></span>
-    <span>Click a value to fix it · <b>Enter</b> saves · <b>Esc</b> cancels · notes save as you type</span>
-    <span><b>Tab</b> or <b>← →</b> step through ▶ 👍 👎 ✓ and notes, clip by clip · <b>↑ ↓</b> move up and down · <b>Space</b> presses</span>
+    <span data-only="scan">Click a value to fix it, or <b>Tab</b> through them · <b>Enter</b> saves · <b>Esc</b> cancels</span>
+    <span data-only="review">Notes save as you type</span>
+    <span data-only="review"><b>Tab</b> or <b>← →</b> step through ▶ 👍 👎 ✓ and notes, clip by clip · <b>↑ ↓</b> move up and down · <b>Space</b> presses</span>
   </div>
 </header>
 {% if script %}
@@ -133,14 +138,20 @@
 <div class="mx-6 mt-3 rounded-md bg-low-bg px-3 py-2 text-low-fg">Dry run: clips have not been cut yet. Check the slates and fix values here, then run with <code>--from-json cuts.json</code>.</div>
 {% endif %}
 <div id="toolbar" class="sticky top-0 z-5 flex flex-wrap items-center gap-3.5 border-b border-line bg-bg px-6 py-2.5">
+  <div role="group" aria-label="Mode" class="flex overflow-hidden rounded-md border border-line">
+    {% for m, label, tip in (("scan", "Scan slates", "Check and fix what OCR read off the slates"), ("review", "Review clips", "Watch, rate and note the clips")) %}
+    <button type="button" data-mode-button="{{ m }}" aria-pressed="false" title="{{ tip }}"
+            class="cursor-pointer bg-card px-3 py-[7px] text-sm text-muted not-first:border-l not-first:border-line aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-white">{{ label }}</button>
+    {% endfor %}
+  </div>
   <input type="search" id="q" placeholder="Filter by any field: scene, take, name, date…" autofocus
          class="max-w-[420px] flex-[1_1_260px] rounded-md border border-line bg-card px-2.5 py-[7px] text-sm text-fg">
   <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="group"> Group by scene</label>
-  <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="lowonly"> Low confidence only</label>
+  <label data-only="scan" class="cursor-pointer text-muted select-none"><input type="checkbox" id="lowonly"> Low confidence only</label>
   {% if has_script %}<label class="cursor-pointer text-muted select-none"><input type="checkbox" id="circledonly"> Circled takes only</label>{% endif %}
-  <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="likedonly"> Liked only</label>
-  <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="hidedisliked"> Hide disliked</label>
-  <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="hidereviewed"> Hide reviewed</label>
+  <label data-only="review" class="cursor-pointer text-muted select-none"><input type="checkbox" id="likedonly"> Liked only</label>
+  <label data-only="review" class="cursor-pointer text-muted select-none"><input type="checkbox" id="hidedisliked"> Hide disliked</label>
+  <label data-only="review" class="cursor-pointer text-muted select-none"><input type="checkbox" id="hidereviewed"> Hide reviewed</label>
   <span class="ml-auto text-muted" id="count"></span>
   <button type="button" id="export" title="Download a CSV of the clips shown, in this order, for the editor (no video files)"
           class="cursor-pointer rounded-md bg-accent px-3 py-[7px] text-sm font-semibold text-white hover:opacity-90 disabled:cursor-default disabled:opacity-40">Export CSV</button>
@@ -150,18 +161,18 @@
   <thead>
     <tr class="{{ CELL }} *:sticky *:top-[var(--toolbar-h,53px)] *:z-4 *:bg-head *:text-xs *:font-semibold *:tracking-[.03em] *:whitespace-nowrap *:text-muted *:uppercase">
       <th class="{{ SORT }}" data-key="index" data-type="num">#</th>
-      <th>Slate</th>
+      <th data-only="scan">Slate</th>
       <th class="{{ SORT }}" data-key="scene" data-type="text">Scene</th>
       <th class="{{ SORT }}" data-key="take" data-type="text">Take</th>
-      <th class="{{ SORT }}" data-key="roll" data-type="text">Roll</th>
-      <th class="{{ SORT }}" data-key="date" data-type="text">Date</th>
+      <th data-only="scan" class="{{ SORT }}" data-key="roll" data-type="text">Roll</th>
+      <th data-only="scan" class="{{ SORT }}" data-key="date" data-type="text">Date</th>
       {% if has_script %}<th>Script notes</th>{% endif %}
-      <th>Details</th>
-      <th class="{{ SORT }}" data-key="start" data-type="num">Start</th>
+      <th data-only="scan">Details</th>
+      <th data-only="scan" class="{{ SORT }}" data-key="start" data-type="num">Start</th>
       <th class="{{ SORT }}" data-key="duration" data-type="num">Duration</th>
-      <th class="{{ SORT }}" data-key="confidence" data-type="num">OCR</th>
+      <th data-only="scan" class="{{ SORT }}" data-key="confidence" data-type="num">OCR</th>
       <th>Clip</th>
-      <th>Review</th>
+      <th data-only="review">Review</th>
     </tr>
   </thead>
   <tbody>
@@ -191,6 +202,28 @@
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   let sortKey = 'index', sortType = 'num', sortDir = 1;
 
+  // Scan or Review mode (see the note at <body>), remembered per folder
+  const modeKey = 'clapsplit-mode:' + location.pathname;
+  let mode = document.body.dataset.mode;
+  try { mode = localStorage.getItem(modeKey) || mode; } catch (_) {}
+  // in Scan mode Tab steps through the slate values; in Review mode only through the review controls
+  const fieldTabs = root => root.querySelectorAll('[data-field]').forEach(el => el.tabIndex = mode === 'scan' ? 0 : -1);
+  function setMode(m) {
+    mode = m;
+    document.body.dataset.mode = m;
+    document.querySelectorAll('[data-mode-button]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modeButton === m)));
+    fieldTabs(tbody);
+    try { localStorage.setItem(modeKey, m); } catch (_) {}
+    // a sort on a column that is now hidden would look random: back to clip order
+    const th = document.querySelector('th[aria-sort]');
+    if (th && th.dataset.only && th.dataset.only !== m) {
+      sortKey = 'index'; sortType = 'num'; sortDir = 1;
+      th.removeAttribute('aria-sort');
+    }
+    render();
+  }
+  document.querySelectorAll('[data-mode-button]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.modeButton)));
+
   // the selected clip: the one last clicked or tabbed into
   let selected = null;
   function select(tr) {
@@ -212,10 +245,12 @@
   function render() {
     const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
     // the review filters spare the selected clip, so rating it doesn't snatch it away mid-review
+    // each mode's filters apply only in that mode (their checkboxes are hidden in the other)
+    const scan = mode === 'scan';
     const visible = rows.filter(r =>
-      terms.every(t => r.dataset.search.includes(t)) && (!lowonly.checked || r.dataset.low === '1')
+      terms.every(t => r.dataset.search.includes(t)) && (!scan || !lowonly.checked || r.dataset.low === '1')
       && (!circledonly || !circledonly.checked || r.dataset.circled === '1')
-      && (r === selected || ((!likedonly.checked || r.dataset.rating === 'like')
+      && (scan || r === selected || ((!likedonly.checked || r.dataset.rating === 'like')
         && (!hidedisliked.checked || r.dataset.rating !== 'dislike')
         && (!hidereviewed.checked || !('reviewed' in r.dataset)))));
     const focused = document.activeElement;
@@ -252,7 +287,7 @@
     if (focused && focused !== document.activeElement && focused.isConnected && !focused.closest('tr[hidden]'))
       focused.focus({ preventScroll: true });
     const reviewed = rows.filter(r => 'reviewed' in r.dataset).length;
-    count.textContent = visible.length + ' / ' + rows.length + ' clips · ' + reviewed + ' reviewed';
+    count.textContent = visible.length + ' / ' + rows.length + ' clips' + (scan ? '' : ' · ' + reviewed + ' reviewed');
     exportBtn.disabled = !visible.length;
   }
 
@@ -371,10 +406,15 @@
     let replacing = false;
     const fieldOf = el => el && el.closest ? el.closest('[data-field]') : null;
 
+    // a value reached with Tab (Scan mode) is selected whole, so typing replaces it
+    let tabbing = false;
+    document.addEventListener('keydown', e => { if (e.key === 'Tab') tabbing = true; }, true);
+    document.addEventListener('keyup', e => { if (e.key === 'Tab') tabbing = false; }, true);
     tbody.addEventListener('focusin', e => {
       const el = fieldOf(e.target);
       if (!el || replacing) return;
       if (!('orig' in el.dataset)) el.dataset.orig = el.textContent;
+      if (tabbing) caret(el, [0, el.textContent.length]);
     });
     tbody.addEventListener('keydown', e => {
       const el = fieldOf(e.target);
@@ -516,6 +556,7 @@
           const typing = active && tr.contains(active)
             ? { field: active.dataset.field, text: active.textContent, orig: active.dataset.orig, sel: caret(active) } : null;
           replacing = true;
+          fieldTabs(fresh);
           tr.replaceWith(fresh);
           rows[rows.indexOf(tr)] = fresh;
           if (selected === tr) { selected = null; select(fresh); }
@@ -547,7 +588,7 @@
   new ResizeObserver(() => document.documentElement.style.setProperty('--toolbar-h', toolbar.offsetHeight + 'px'))
     .observe(toolbar);
 
-  render();
+  setMode(mode === 'scan' ? 'scan' : 'review');
 })();
 </script>
 </body>

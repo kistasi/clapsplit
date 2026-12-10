@@ -38,3 +38,9 @@
     --color-bad: #ff7a6b;
   }
 }
+
+/* Scan / Review mode (index.html.j2): what belongs to one mode is hidden in the other */
+[data-mode="scan"] [data-only="review"],
+[data-mode="review"] [data-only="scan"] {
+  display: none;
+}
