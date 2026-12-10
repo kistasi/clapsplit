@@ -10,13 +10,14 @@
 {% set LOW = "rounded bg-low-bg px-1 text-low-fg" %}
 {% set SORT = "cursor-pointer hover:text-fg aria-[sort=ascending]:after:content-['_▲'] aria-[sort=descending]:after:content-['_▼']" %}
 {% set CELL = "*:border-b *:border-line *:px-2.5 *:py-2 *:text-left *:align-top" %}
-{% set RATE = "cursor-pointer rounded-md border border-line bg-card px-2 py-0.5 text-base grayscale opacity-60 hover:opacity-100 aria-pressed:opacity-100 aria-pressed:grayscale-0 aria-pressed:ring-2 data-[rating=like]:aria-pressed:ring-ok data-[rating=dislike]:aria-pressed:ring-bad data-saving:opacity-50" %}
+{% set BTN = "cursor-pointer rounded-md border border-line bg-card px-2 py-0.5 text-base hover:opacity-100 data-saving:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent scroll-mt-[calc(var(--toolbar-h,53px)+3rem)] scroll-mb-4" %}
+{% set RATE = BTN ~ " grayscale opacity-60 aria-pressed:opacity-100 aria-pressed:grayscale-0 aria-pressed:ring-2 data-[rating=like]:aria-pressed:ring-ok data-[rating=dislike]:aria-pressed:ring-bad" %}
 {% set EDIT = "inline-block min-w-[2ch] cursor-text outline-none hover:ring-1 hover:ring-line focus:bg-card focus:text-fg focus:ring-2 focus:ring-accent data-saving:opacity-50 data-error:ring-2 data-error:ring-bad" %}
 {#- One field value. Empty values show a dash via CSS so an editable span can stay truly empty. -#}
 {% macro value(f, k) %}
 {% set fv = f[k] %}
 {% set main = k in ("scene", "take", "roll", "date") %}
-<span data-field="{{ k }}" contenteditable="plaintext-only" spellcheck="false" class="empty:before:content-['–'] {{ LOW if fv.low and (fv.value or main) else ('empty:before:text-muted' if not fv.value) }} {{ EDIT }}" title="{{ ('confidence %s · %s' % (fv.confidence, fv.source)) if fv.value else 'not read' }}">{{ fv.value }}</span>
+<span data-field="{{ k }}" tabindex="-1" contenteditable="plaintext-only" spellcheck="false" class="empty:before:content-['–'] {{ LOW if fv.low and (fv.value or main) else ('empty:before:text-muted' if not fv.value) }} {{ EDIT }}" title="{{ ('confidence %s · %s' % (fv.confidence, fv.source)) if fv.value else 'not read' }}">{{ fv.value }}</span>
 {%- endmacro %}
 {#- The script supervisor's notes for one clip: what was read, plus the handwritten row itself. -#}
 {% macro script_cell(sv) %}
@@ -31,7 +32,7 @@
         {% if sv.note %}<div class="mb-1 whitespace-pre-wrap">{{ sv.note }}</div>{% endif %}
         {% if sv.image %}<img class="block w-[340px] max-w-full cursor-zoom-in rounded-[3px] bg-white" loading="lazy" src="{{ sv.image }}" data-full="{{ sv.page_image }}" alt="script notes, take {{ sv.take }}" title="handwritten notes; click for the whole sheet">{% endif %}
         {% if sv.picture or sv.sound_notes or sv.remarks or sv.sheet %}
-        <details><summary class="cursor-pointer text-xs text-muted">setup notes</summary>
+        <details><summary tabindex="-1" class="cursor-pointer text-xs text-muted">setup notes</summary>
           <div class="mt-1 text-xs [&_b]:font-semibold [&_b]:text-muted">
             {% for label, v in sv.sheet %}<div><b>{{ label }}</b> {{ v }}</div>{% endfor %}
             {% if sv.picture %}<div class="mt-1"><b>Picture</b> {{ sv.picture }}</div>{% endif %}
@@ -46,26 +47,31 @@
       </td>
 {%- endmacro %}
 {#- The reviewer's own verdict and notes, saved by `clapsplit serve`. -#}
-{% macro review_cell(r) %}
-      <td class="min-w-[200px]">
+{#- The [data-review] controls are the only things in a row that Tab reaches: play, like, dislike, reviewed,
+    notes, then the next clip shown. Everything else in the row has tabindex="-1" and is reached by clicking.
+    The arrow keys move between them too, as a grid: each clip's buttons, with its notes below them. -#}
+{% macro review_cell(r, playable) %}
+      <td class="min-w-[230px]">
         <div class="mb-1.5 flex gap-1.5">
+          {% if playable %}<button type="button" class="{{ BTN }} w-9 text-fg" data-review data-play aria-label="Play" title="Play / pause (Space)">▶</button>{% endif %}
           {% for v, icon, label in (("like", "👍", "Like"), ("dislike", "👎", "Dislike")) %}
-          <button type="button" class="{{ RATE }}" data-rating="{{ v }}" aria-pressed="{{ 'true' if r.rating == v else 'false' }}" title="{{ label }} (click again to clear)">{{ icon }}</button>
+          <button type="button" class="{{ RATE }}" data-review data-rating="{{ v }}" aria-pressed="{{ 'true' if r.rating == v else 'false' }}" title="{{ label }} (click again to clear)">{{ icon }}</button>
           {% endfor %}
+          <button type="button" class="{{ BTN }} text-[13px] text-muted aria-pressed:font-semibold aria-pressed:text-ok aria-pressed:ring-2 aria-pressed:ring-ok" data-review data-review-toggle aria-pressed="{{ 'true' if r.reviewed else 'false' }}" title="Mark as reviewed (rating a clip does this too)">✓ Reviewed</button>
         </div>
-        <textarea data-notes rows="2" placeholder="Notes…" spellcheck="true"
+        <textarea data-review data-notes rows="2" placeholder="Notes…" spellcheck="true"
                   class="block w-full min-w-[180px] resize-y rounded-md border border-line bg-card px-2 py-1 text-[13px] text-fg outline-none focus:ring-2 focus:ring-accent data-saving:opacity-60 data-error:ring-2 data-error:ring-bad">{{ r.notes }}</textarea>
       </td>
 {%- endmacro %}
 {% macro row(r) %}
     {% set f = r.fields %}
-    <tr class="clip {{ CELL }}"
+    <tr class="clip group/row {{ CELL }} data-selected:bg-accent/10 data-selected:*:first:shadow-[inset_3px_0_0_var(--color-accent)]"
         data-index="{{ r.index }}" data-scene="{{ f.scene.value }}" data-take="{{ f.take.value }}"
         data-roll="{{ f.roll.value }}" data-date="{{ f.date.value }}" data-start="{{ r.start }}"
         data-duration="{{ r.duration }}" data-confidence="{{ r.confidence }}" data-low="{{ 1 if r.low_fields else 0 }}"
-        data-circled="{{ 1 if r.script and r.script.circled else 0 }}" data-rating="{{ r.rating }}"
+        data-circled="{{ 1 if r.script and r.script.circled else 0 }}" data-rating="{{ r.rating }}"{% if r.reviewed %} data-reviewed{% endif %}
         data-search="{{ r.search }}">
-      <td class="whitespace-nowrap tabular-nums">{{ r.index }}</td>
+      <td class="whitespace-nowrap tabular-nums">{{ r.index }}<div class="hidden font-semibold text-ok group-data-reviewed/row:block" title="reviewed">✓</div></td>
       <td>
         {% if r.slate_crop %}<img class="block max-h-[130px] w-[180px] cursor-zoom-in rounded bg-black object-contain" loading="lazy" src="{{ r.slate_crop }}" data-full="{{ r.slate }}" alt="slate {{ r.index }}">{% else %}<span class="text-muted">no image</span>{% endif %}
       </td>
@@ -74,7 +80,6 @@
         {{ value(f, k) }}
       </td>
       {% endfor %}
-      {{ review_cell(r) }}
       {% if has_script %}{{ script_cell(r.script) }}{% endif %}
       <td class="min-w-[220px] text-[13px]">
         {% for k, label in (("production", "Prod"), ("director", "Director"), ("camera", "Camera")) %}
@@ -82,7 +87,7 @@
         {% endfor %}
         {% if r.burnin %}<div class="max-w-[320px] truncate"><span class="inline-block w-16 text-muted">Burn-in</span>{{ r.burnin }}</div>{% endif %}
         {% if r.strip %}<img class="mt-1.5 block w-[300px] max-w-full cursor-zoom-in rounded-[3px]" loading="lazy" src="{{ r.strip }}" data-full="{{ r.strip }}" alt="preview {{ r.index }}">{% endif %}
-        {% if r.raw_ocr %}<details><summary class="cursor-pointer text-xs text-muted">raw OCR</summary><pre class="mt-1 max-w-[320px] text-[11px] whitespace-pre-wrap">{{ r.raw_ocr }}</pre></details>{% endif %}
+        {% if r.raw_ocr %}<details><summary tabindex="-1" class="cursor-pointer text-xs text-muted">raw OCR</summary><pre class="mt-1 max-w-[320px] text-[11px] whitespace-pre-wrap">{{ r.raw_ocr }}</pre></details>{% endif %}
       </td>
       <td class="whitespace-nowrap tabular-nums">{{ r.start_tc }}<div class="text-xs text-muted">clap {{ r.clap_tc }}</div></td>
       <td class="whitespace-nowrap tabular-nums">{{ r.duration_str }}</td>
@@ -92,12 +97,13 @@
       </td>
       <td>
         {% if not dry_run and r.href %}
-        <video class="block w-[280px] max-w-full rounded bg-black" controls preload="none" src="{{ r.href }}"{% if r.slate %} poster="{{ r.slate }}"{% endif %}></video>
-        <a class="text-accent no-underline hover:underline" href="{{ r.href }}" download>{{ r.filename }}</a>
+        <video tabindex="-1" class="block w-[280px] max-w-full rounded bg-black" controls preload="none" src="{{ r.href }}"{% if r.slate %} poster="{{ r.slate }}"{% endif %}></video>
+        <a tabindex="-1" class="text-accent no-underline hover:underline" href="{{ r.href }}" download>{{ r.filename }}</a>
         {% else %}
         <span class="text-xs text-muted">{{ r.filename }}</span>
         {% endif %}
       </td>
+      {{ review_cell(r, not dry_run and r.href) }}
     </tr>
 {% endmacro %}
 <body class="m-0 bg-bg font-sans text-sm/[1.45] text-fg">
@@ -109,6 +115,7 @@
     <span>Generated <b>{{ generated }}</b></span>
     <span>Low confidence &lt; <b>{{ low_conf }}</b></span>
     <span>Click a value to fix it · <b>Enter</b> saves · <b>Esc</b> cancels · notes save as you type</span>
+    <span><b>Tab</b> or <b>← →</b> step through ▶ 👍 👎 ✓ and notes, clip by clip · <b>↑ ↓</b> move up and down · <b>Space</b> presses</span>
   </div>
 </header>
 {% if script %}
@@ -133,6 +140,7 @@
   {% if has_script %}<label class="cursor-pointer text-muted select-none"><input type="checkbox" id="circledonly"> Circled takes only</label>{% endif %}
   <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="likedonly"> Liked only</label>
   <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="hidedisliked"> Hide disliked</label>
+  <label class="cursor-pointer text-muted select-none"><input type="checkbox" id="hidereviewed"> Hide reviewed</label>
   <span class="ml-auto text-muted" id="count"></span>
   <button type="button" id="export" title="Download a CSV of the clips shown, in this order, for the editor (no video files)"
           class="cursor-pointer rounded-md bg-accent px-3 py-[7px] text-sm font-semibold text-white hover:opacity-90 disabled:cursor-default disabled:opacity-40">Export CSV</button>
@@ -147,13 +155,13 @@
       <th class="{{ SORT }}" data-key="take" data-type="text">Take</th>
       <th class="{{ SORT }}" data-key="roll" data-type="text">Roll</th>
       <th class="{{ SORT }}" data-key="date" data-type="text">Date</th>
-      <th>Review</th>
       {% if has_script %}<th>Script notes</th>{% endif %}
       <th>Details</th>
       <th class="{{ SORT }}" data-key="start" data-type="num">Start</th>
       <th class="{{ SORT }}" data-key="duration" data-type="num">Duration</th>
       <th class="{{ SORT }}" data-key="confidence" data-type="num">OCR</th>
       <th>Clip</th>
+      <th>Review</th>
     </tr>
   </thead>
   <tbody>
@@ -176,11 +184,21 @@
   const circledonly = document.getElementById('circledonly');
   const likedonly = document.getElementById('likedonly');
   const hidedisliked = document.getElementById('hidedisliked');
+  const hidereviewed = document.getElementById('hidereviewed');
   const exportBtn = document.getElementById('export');
   const columns = document.querySelectorAll('#clips thead th').length;
   const count = document.getElementById('count');
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   let sortKey = 'index', sortType = 'num', sortDir = 1;
+
+  // the selected clip: the one last clicked or tabbed into
+  let selected = null;
+  function select(tr) {
+    if (tr === selected) return;
+    if (selected) selected.removeAttribute('data-selected');
+    selected = tr;
+    if (tr) tr.setAttribute('data-selected', '');
+  }
 
   function cmp(a, b) {
     const x = a.dataset[sortKey] || '', y = b.dataset[sortKey] || '';
@@ -193,11 +211,14 @@
 
   function render() {
     const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    // the review filters spare the selected clip, so rating it doesn't snatch it away mid-review
     const visible = rows.filter(r =>
       terms.every(t => r.dataset.search.includes(t)) && (!lowonly.checked || r.dataset.low === '1')
       && (!circledonly || !circledonly.checked || r.dataset.circled === '1')
-      && (!likedonly.checked || r.dataset.rating === 'like')
-      && (!hidedisliked.checked || r.dataset.rating !== 'dislike'));
+      && (r === selected || ((!likedonly.checked || r.dataset.rating === 'like')
+        && (!hidedisliked.checked || r.dataset.rating !== 'dislike')
+        && (!hidereviewed.checked || !('reviewed' in r.dataset)))));
+    const focused = document.activeElement;
     rows.forEach(r => r.hidden = true);
     tbody.querySelectorAll('tr.scene-group').forEach(g => g.remove());
     let ordered = visible.slice().sort(cmp);
@@ -227,7 +248,11 @@
       ordered.forEach(r => { r.hidden = false; frag.appendChild(r); });
       tbody.appendChild(frag);
     }
-    count.textContent = visible.length + ' / ' + rows.length + ' clips';
+    // moving rows around drops the focus: put it back
+    if (focused && focused !== document.activeElement && focused.isConnected && !focused.closest('tr[hidden]'))
+      focused.focus({ preventScroll: true });
+    const reviewed = rows.filter(r => 'reviewed' in r.dataset).length;
+    count.textContent = visible.length + ' / ' + rows.length + ' clips · ' + reviewed + ' reviewed';
     exportBtn.disabled = !visible.length;
   }
 
@@ -257,7 +282,77 @@
   lowonly.addEventListener('change', render);
   likedonly.addEventListener('change', render);
   hidedisliked.addEventListener('change', render);
+  hidereviewed.addEventListener('change', render);
   if (circledonly) circledonly.addEventListener('change', render);
+
+  tbody.addEventListener('focusin', e => select(e.target.closest('tr.clip')));
+  tbody.addEventListener('pointerdown', e => select(e.target.closest('tr.clip')));
+
+  // arrow keys on the review controls, as a grid: each clip's buttons in a line, its notes below them.
+  // ←/→ step like Shift+Tab/Tab; ↑/↓ go between the buttons and the notes, and on to the next clip,
+  // back to the button last used. In the notes the arrows move the caret until it is at the start or end.
+  {
+    const kind = el => el.matches('textarea') ? 'notes'
+      : el.dataset.rating || (el.hasAttribute('data-play') ? 'play' : 'reviewed');
+    let column = 'play';
+    tbody.addEventListener('focusin', e => {
+      const el = e.target.closest('button[data-review]');
+      if (el) column = kind(el);
+    });
+    const buttonIn = tr => {
+      const bs = Array.from(tr.querySelectorAll('button[data-review]'));
+      return bs.find(b => kind(b) === column) || bs[0];
+    };
+    tbody.addEventListener('keydown', e => {
+      if (!e.key.startsWith('Arrow') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const here = e.target.closest('[data-review]');
+      if (!here) return;
+      const notes = here.matches('textarea');
+      if (notes) {
+        // leave only from the very start (←/↑) or end (→/↓): ↑ on the first line, wrapped or not,
+        // first takes the caret to the start, the next ↑ leaves
+        const { selectionStart: a, selectionEnd: b, value: v } = here;
+        const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+        if (back ? (a !== 0 || b !== 0) : (a !== v.length || b !== v.length)) return;
+      }
+      const tr = here.closest('tr');
+      const clips = Array.from(tbody.querySelectorAll('tr.clip:not([hidden])'));
+      const near = clips[clips.indexOf(tr) + (e.key === 'ArrowDown' ? 1 : -1)];
+      let next;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const stops = Array.from(tbody.querySelectorAll('tr.clip:not([hidden]) [data-review]'));
+        next = stops[stops.indexOf(here) + (e.key === 'ArrowRight' ? 1 : -1)];
+      } else if (e.key === 'ArrowDown') {
+        next = notes ? near && buttonIn(near) : tr.querySelector('textarea[data-review]');
+      } else {
+        next = notes ? buttonIn(tr) : near && near.querySelector('textarea[data-review]');
+      }
+      e.preventDefault();  // no page scroll, no caret jump; at the first / last clip focus stays
+      if (next) next.focus();
+    });
+  }
+
+  // play / pause: one clip plays at a time, and the play button follows the video's own controls
+  tbody.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-play]');
+    if (!btn) return;
+    const v = btn.closest('tr').querySelector('video');
+    if (v.paused) v.play().catch(err => console.error('play failed', err));
+    else v.pause();
+  });
+  function syncPlay(e) {
+    const v = e.target, tr = v.closest && v.closest('tr.clip');
+    if (!tr || !v.matches('video')) return;
+    if (e.type === 'play') {
+      document.querySelectorAll('#clips video').forEach(o => { if (o !== v) o.pause(); });
+      select(tr);
+    }
+    const btn = tr.querySelector('button[data-play]');
+    if (!btn) return;
+    btn.textContent = v.paused ? '▶' : '❚❚';
+    btn.setAttribute('aria-label', v.paused ? 'Play' : 'Pause');
+  }
+  ['play', 'pause', 'ended'].forEach(t => tbody.addEventListener(t, syncPlay, true));
 
   const lb = document.getElementById('lightbox'), lbImg = lb.querySelector('img');
   tbody.addEventListener('click', e => {
@@ -280,8 +375,6 @@
       const el = fieldOf(e.target);
       if (!el || replacing) return;
       if (!('orig' in el.dataset)) el.dataset.orig = el.textContent;
-      // reached with Tab: select the value so typing replaces it, like a form field
-      if (el.matches(':focus-visible')) getSelection().selectAllChildren(el);
     });
     tbody.addEventListener('keydown', e => {
       const el = fieldOf(e.target);
@@ -318,7 +411,12 @@
       sel.addRange(r);
     }
 
-    // like / dislike: clicking the pressed button clears the rating
+    function markReviewed(tr, on) {
+      tr.toggleAttribute('data-reviewed', on);
+      tr.querySelector('button[data-review-toggle]').setAttribute('aria-pressed', String(on));
+    }
+
+    // like / dislike: clicking the pressed button clears the rating; rating marks the clip reviewed
     tbody.addEventListener('click', e => {
       const btn = e.target.closest('button[data-rating]');
       if (!btn) return;
@@ -327,7 +425,17 @@
       tr.querySelectorAll('button[data-rating]').forEach(b =>
         b.setAttribute('aria-pressed', String(b.dataset.rating === rating)));
       tr.dataset.rating = rating || '';
-      send(tr, { rating }, btn);
+      if (rating) markReviewed(tr, true);
+      send(tr, rating ? { rating, reviewed: true } : { rating }, btn);
+      render();
+    });
+
+    tbody.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-review-toggle]');
+      if (!btn) return;
+      const tr = btn.closest('tr'), on = btn.getAttribute('aria-pressed') !== 'true';
+      markReviewed(tr, on);
+      send(tr, { reviewed: on }, btn);
       render();
     });
 
@@ -410,6 +518,7 @@
           replacing = true;
           tr.replaceWith(fresh);
           rows[rows.indexOf(tr)] = fresh;
+          if (selected === tr) { selected = null; select(fresh); }
           render();
           if (notesFocused && freshBox) {
             freshBox.focus();

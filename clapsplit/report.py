@@ -109,6 +109,7 @@ def clip_rows(cuts: list[Cut], fps: float, low_conf: float, clips_rel: str) -> l
                 "script": sv,
                 "rating": c.rating or "",
                 "notes": c.notes,
+                "reviewed": c.reviewed,
                 "search": " ".join(
                     [c.filename, fmt_tc(c.start, fps), c.burnin or "", c.notes]
                     + [fields[k]["value"] for k in FIELD_NAMES]

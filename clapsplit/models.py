@@ -67,6 +67,7 @@ class Cut:
     script: dict[str, Any] | None = None  # script supervisor's notes for this take (script_notes.py)
     rating: str | None = None  # the reviewer's verdict in `clapsplit serve`: one of RATINGS, or None
     notes: str = ""  # the reviewer's own notes, written in `clapsplit serve`
+    reviewed: bool = False  # ticked off by the reviewer in `clapsplit serve`
 
     @property
     def duration(self) -> float:
@@ -108,6 +109,7 @@ class Cut:
             },
             "rating": self.rating,
             "notes": self.notes,
+            "reviewed": self.reviewed,
             **({"script": self.script} if self.script else {}),
         }
 
@@ -135,6 +137,7 @@ class Cut:
             script=d.get("script") or None,
             rating=d.get("rating") if d.get("rating") in RATINGS else None,
             notes=str(d.get("notes") or ""),
+            reviewed=bool(d.get("reviewed", False)),
         )
 
 

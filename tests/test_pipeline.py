@@ -167,6 +167,12 @@ def test_serve_edits_cuts_json_and_renames_clip(full_run: Path, tmp_path: Path) 
         assert request("PATCH", "/api/cuts/3", json.dumps({"rating": None}), json_hdr)[0] == 200
         assert json.loads((out / "cuts.json").read_text())["cuts"][2]["rating"] is None
 
+        # reviewed flag
+        status, _, row = request("PATCH", "/api/cuts/3", json.dumps({"reviewed": True}), json_hdr)
+        assert status == 200 and b"data-reviewed" in row and b'data-review-toggle aria-pressed="true"' in row
+        assert json.loads((out / "cuts.json").read_text())["cuts"][2]["reviewed"] is True
+        assert request("PATCH", "/api/cuts/3", json.dumps({"reviewed": "yes"}), json_hdr)[0] == 400
+
         # CSV export for the editor: the requested clips, in that order; all without ?clips
         status, hdrs, data = request("GET", "/api/export.csv?clips=2,1")
         assert status == 200 and hdrs["Content-Type"].startswith("text/csv")

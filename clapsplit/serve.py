@@ -2,7 +2,7 @@
 
 A small local web server (standard library only). It serves the folder's files and the review
 page, where every slate field is editable and each clip can be liked or disliked and given
-notes. Every change is written straight to cuts.json (corrected values with source "manual");
+notes and ticked off as reviewed. Every change is written straight to cuts.json (corrected values with source "manual");
 the clip is renamed when scene/take change. /api/export.csv gives the editor's CSV.
 """
 
@@ -105,10 +105,11 @@ class Project:
 
     def update(self, index: int, body: Any) -> str:
         """Apply a change to clip `index`, persist it, return the new table row. `body` holds any of
-        {"fields": {name: value}}, {"rating": "like" | "dislike" | null}, {"notes": text}."""
-        if not isinstance(body, dict) or not ({"fields", "rating", "notes"} & body.keys()):
-            raise EditError('expected "fields", "rating" or "notes"')
-        unknown = body.keys() - {"fields", "rating", "notes"}
+        {"fields": {name: value}}, {"rating": "like" | "dislike" | null}, {"notes": text}, {"reviewed": bool}."""
+        keys = {"fields", "rating", "notes", "reviewed"}
+        if not isinstance(body, dict) or not (keys & body.keys()):
+            raise EditError('expected "fields", "rating", "notes" or "reviewed"')
+        unknown = body.keys() - keys
         if unknown:
             raise EditError(f"unknown key {sorted(unknown)[0]!r}")
         fields = body.get("fields", {})
@@ -125,6 +126,8 @@ class Project:
             raise EditError(f"rating must be one of {', '.join(RATINGS)} or null")
         if "notes" in body and body["notes"] is not None and not isinstance(body["notes"], str):
             raise EditError("notes must be a string")
+        if "reviewed" in body and not isinstance(body["reviewed"], bool):
+            raise EditError("reviewed must be true or false")
 
         with self.lock:
             cuts = self.cuts
@@ -138,6 +141,8 @@ class Project:
                 cut.rating = body["rating"] or None
             if "notes" in body:
                 cut.notes = (body["notes"] or "").strip()[:MAX_NOTES_LEN]
+            if "reviewed" in body:
+                cut.reviewed = body["reviewed"]
             if self.cutlist.script and {"scene", "take"} & clean.keys():
                 assign_notes(self.cutlist)  # the script notes follow the corrected take
 
@@ -151,7 +156,7 @@ class Project:
                 self.cutlist = CutList.load(self.json_path)  # drop the half-applied edit
                 raise
             changes = [f"{k}={v!r}" for k, v in clean.items()]
-            changes += [f"{k}={body[k]!r}" for k in ("rating", "notes") if k in body]
+            changes += [f"{k}={body[k]!r}" for k in ("rating", "notes", "reviewed") if k in body]
             log.info("clip %03d: %s", index, ", ".join(changes))
             return render_row(cuts, index, self.info, self.low_conf, dry_run=dry_run, script=self.cutlist.script)
 

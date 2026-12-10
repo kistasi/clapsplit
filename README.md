@@ -140,6 +140,19 @@ notes box that saves as you type. Both go into `cuts.json` (`"rating"`:
 `"like"`/`"dislike"`/`null`, `"notes"`) and survive `--from-json`. *Liked only*
 and *Hide disliked* filter the list; the search box also finds notes.
 
+**Reviewing with the keyboard.** The Review column (last) has ▶ play/pause,
+👍, 👎 and ✓ *Reviewed*, with the notes box below. These are the only things in
+the table that **Tab** / **Shift+Tab** reach, clip by clip; slate values and video
+controls are reached by clicking. The arrow keys move around them as a grid:
+**←** / **→** step like Shift+Tab / Tab, **↓** goes from the buttons to the notes
+and on to the next clip's buttons (back on the button you last used), **↑** the
+other way. In the notes the arrows move the caret as usual and only leave the box
+from its very start (← / ↑) or end (→ / ↓).
+**Space** presses the focused button. One clip plays at a time. The clip you clicked
+or tabbed into is highlighted as selected. Rating a clip also marks it reviewed;
+`"reviewed": true` is saved in `cuts.json`. *Hide reviewed* filters them out, but
+the selected clip stays on screen until you move on.
+
 **Export CSV** downloads `<source>_editor.csv` for the editor: the clips currently
 shown, in the order shown (so filter to *Liked only* first to send just the
 selects). Columns: clip file name, scene, take, rating, notes. UTF-8 with BOM so
